@@ -100,6 +100,7 @@ h2 .conta{letter-spacing:.01em;text-transform:none;color:var(--dim);font-weight:
 .spunta.on .q{background:var(--accent);border-color:var(--accent);color:#04263a}
 .card .destra{display:flex;align-items:center;gap:.6vw}
 .chip{position:relative;padding-right:3.4vw}
+.chip.nf{padding-right:.6vw}
 .chip .spunta{position:absolute;right:.25vw;top:50%;transform:translateY(-50%);flex-direction:column;gap:.1vw;font-size:.62vw;padding:.15vw}
 .chip .spunta .q{width:1.15vw;height:1.15vw;font-size:.85vw}
 .chip.fatto{background:#123b24}
@@ -363,6 +364,7 @@ footer{display:flex;justify-content:space-between;align-items:center;font-size:.
   .spunta .q{width:24px;height:24px;font-size:17px;border-width:2px;border-radius:5px}
   .card .destra{gap:8px}
   .chip{padding-right:56px}
+  .chip.nf{padding-right:10px}
   .chip .spunta{right:6px;font-size:10px;gap:2px}
   .chip .spunta .q{width:22px;height:22px;font-size:15px}
   /* mese, giorno, aggiungi e azioni: a tutto schermo, da scorrere */
@@ -430,13 +432,13 @@ footer{display:flex;justify-content:space-between;align-items:center;font-size:.
   }
   /* La pagina si aggiorna da sola quando su GitHub c'è una versione nuova
      (GitHub tiene la pagina in cache 10 minuti: senza questo, TV e telefoni restano sulla vecchia). */
-  var VERSIONE = '20261109203558';
+  var VERSIONE = '20261117201537';
   window.controllaVersione = function(){
     fetch(location.pathname + '?controllo=' + Date.now(), { cache: 'no-store' })
       .then(function(r){ return r.text(); })
       .then(function(t){
         var m = t.match(/var VERSIONE = '([^']+)'/);
-        if (m && m[1] !== VERSIONE && m[1] !== '20261109203558') location.replace(location.pathname + '?v=' + m[1] + location.hash);
+        if (m && m[1] !== VERSIONE && m[1] !== '20261117201537') location.replace(location.pathname + '?v=' + m[1] + location.hash);
       })
       .catch(function(){});
   };
@@ -706,11 +708,15 @@ function rigaRif(l){
 }
 function urlMappa(ind){ return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(ind); }
 function linkMappa(ind){ return '<a class="mappa" href="' + urlMappa(ind) + '" target="_blank" rel="noopener">' + esc(ind) + '</a>'; }
+/* la spunta Fatt. (fatturazione) serve solo per questi tipi di lavoro */
+var TIPI_FATT = ['posa','consegna','ritiro','spedizione'];
+function daFatturare(l){ return TIPI_FATT.indexOf(String(l.tipo || '').trim().toLowerCase()) >= 0; }
 function spunta(l){
+  if (!daFatturare(l)) return '';
   return '<span class="spunta' + (l.fatt ? ' on' : '') + '" data-f="' + l.idx + '" title="Fatturazione">Fatt.<span class="q">✓</span></span>';
 }
 function chip(l){
-  return '<div class="it chip' + (l.fatto?' fatto':'') + '" data-i="' + l.idx + '" style="--c:'+colore(l)+'">' +
+  return '<div class="it chip' + (l.fatto?' fatto':'') + (daFatturare(l)?'':' nf') + '" data-i="' + l.idx + '" style="--c:'+colore(l)+'">' +
     '<div class="t1">' + (l.oraN ? '<span class="o">'+l.oraN+'</span> ' : '') + esc(l.cliente) + '</div>' +
     '<div class="t2"><b style="color:' + coloreTipo(l) + '">' + esc(l.tipo || '') + '</b>' + (l.indirizzo ? ' · ' + linkMappa(l.indirizzo) : '') + '</div>' +
     (l.note ? '<div class="t3">' + esc(l.note) + '</div>' : '') + spunta(l) + '</div>';
@@ -773,7 +779,7 @@ function render(){
   [].forEach.call(document.querySelectorAll('#sett .box'), adattaGiorno);
 
   renderAvvisi();
-  $('nDaFatt').textContent = dati.lavori.filter(function(l){ return !l.fatt; }).length;
+  $('nDaFatt').textContent = dati.lavori.filter(function(l){ return !l.fatt && daFatturare(l); }).length;
   if (meseAperto) renderMese();
   if (giornoSel) renderGiorno();
   if (fattAperto) renderFatt();
@@ -1050,7 +1056,7 @@ function apriCerca(si){
 
 /* ---- DA FATT.: tutti i lavori senza la spunta Fatt., per giorno ---- */
 function renderFatt(){
-  var a = dati.lavori.filter(function(l){ return !l.fatt; })
+  var a = dati.lavori.filter(function(l){ return !l.fatt && daFatturare(l); })
     .sort(function(x, y){ return x.d < y.d ? -1 : x.d > y.d ? 1 : ordina(x, y); });
   $('nDaFatt2').textContent = a.length;
   var h = '', ult = '';
