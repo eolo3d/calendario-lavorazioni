@@ -30,6 +30,26 @@ header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
 .btn.on{background:var(--accent);color:var(--bg)}
 
 main{flex:1;min-height:0;position:relative;display:grid;grid-template-rows:48fr 36fr 16fr;gap:.8vw}
+#btnVista{display:none}
+@media (min-width:761px){
+  #btnVista{display:inline-block}
+  /* SCHERMATA SETTIMANA: oggi in una striscia, la settimana a tutta altezza, avvisi sottili */
+  body.vista-sett main{grid-template-rows:21fr 66fr 13fr}
+  body.vista-sett .av{display:flex;gap:.6vw;align-items:baseline}
+  body.vista-sett .av .q{flex:none}
+  body.vista-sett .av .t{margin-top:0;min-width:0}
+  body.vista-sett .avv-l{grid-template-columns:repeat(4,minmax(0,1fr))}
+  body.vista-sett #listaOggi .chip{margin-bottom:0}
+  body.vista-sett #listaOggi .sez{margin-top:0}
+  body.vista-sett .giorno{padding:.7vw}
+  body.vista-sett .tg{font-size:1.15vw}
+  body.vista-sett .tg b{font-size:2vw}
+  body.vista-sett #sett .chip{padding:.6vw .7vw;margin-bottom:.55vw;padding-right:3.6vw}
+  body.vista-sett #sett .chip.nf{padding-right:.7vw}
+  body.vista-sett #sett .chip .t1{font-size:1.45vw;white-space:normal;line-height:1.2}
+  body.vista-sett #sett .chip .t2{font-size:1.05vw;margin-top:.25vw}
+  body.vista-sett #sett .chip .t3{font-size:1vw;white-space:normal}
+}
 /* AVVISI interni: area in basso (assenze, ritardi, comunicazioni) */
 .pannello.avvisi{padding:.7vw 1vw .8vw}
 .avvisi h2{margin-bottom:.5vw;align-items:center}
@@ -432,13 +452,13 @@ footer{display:flex;justify-content:space-between;align-items:center;font-size:.
   }
   /* La pagina si aggiorna da sola quando su GitHub c'è una versione nuova
      (GitHub tiene la pagina in cache 10 minuti: senza questo, TV e telefoni restano sulla vecchia). */
-  var VERSIONE = '20261117201537';
+  var VERSIONE = '20261117202410';
   window.controllaVersione = function(){
     fetch(location.pathname + '?controllo=' + Date.now(), { cache: 'no-store' })
       .then(function(r){ return r.text(); })
       .then(function(t){
         var m = t.match(/var VERSIONE = '([^']+)'/);
-        if (m && m[1] !== VERSIONE && m[1] !== '20261117201537') location.replace(location.pathname + '?v=' + m[1] + location.hash);
+        if (m && m[1] !== VERSIONE && m[1] !== '20261117202410') location.replace(location.pathname + '?v=' + m[1] + location.hash);
       })
       .catch(function(){});
   };
@@ -449,7 +469,7 @@ footer{display:flex;justify-content:space-between;align-items:center;font-size:.
 </script>
 <div class="app">
   <header>
-    <div class="sxh"><div class="titolo" id="titolo">Grafix</div><button class="btn pieno" id="btnAggiungi">+ Aggiungi</button><button class="btn" id="btnPresenze">🕒 Presenze</button></div>
+    <div class="sxh"><div class="titolo" id="titolo">Grafix</div><button class="btn pieno" id="btnAggiungi">+ Aggiungi</button><button class="btn" id="btnPresenze">🕒 Presenze</button><button class="btn" id="btnVista" title="Cambia schermata">🖥 Normale</button></div>
     <div class="data" id="data"></div>
     <div class="dxh"><button class="btn" id="btnCerca">🔍 Cerca</button><button class="btn" id="btnAvvisi"><span>📢 Avvisi</span><span class="num" id="nAvvBtn"></span></button><button class="btn" id="btnDaFatt"><span>Da fatt.</span><span class="num" id="nDaFatt"></span></button><button class="btn" id="btnMese"><span id="btnMeseTxt">Mese</span><span class="num" id="nMeseBtn"></span></button><div class="ora" id="ora"></div></div>
   </header>
@@ -663,6 +683,22 @@ function adattaGiorno(box){
 }
 /* "oggi": tutti i lavori visibili insieme. Se non ci stanno, le schede si rimpiccioliscono
    e si aggiungono colonne, finché entrano tutte nell'area (solo TV e PC; sul telefono si scorre) */
+/* SCHERMATE (solo TV e PC): "Normale" e "Settimana"; ogni schermo ricorda la sua */
+var SCHERMATE = [['normale','🖥 Normale'],['sett','🗓 Settimana']], schermata = 'normale';
+try { schermata = localStorage.getItem('grafixSchermata') || 'normale'; } catch (e) {}
+function vistaSett(){ return schermata === 'sett' && window.innerWidth > 760; }
+function applicaSchermata(){
+  document.body.classList.toggle('vista-sett', schermata === 'sett');
+  var s = SCHERMATE.filter(function(x){ return x[0] === schermata; })[0] || SCHERMATE[0];
+  $('btnVista').textContent = s[1];
+}
+$('btnVista').onclick = function(){
+  var i = SCHERMATE.map(function(x){ return x[0]; }).indexOf(schermata);
+  schermata = SCHERMATE[(i + 1) % SCHERMATE.length][0];
+  try { localStorage.setItem('grafixSchermata', schermata); } catch (e) {}
+  applicaSchermata(); render();
+};
+applicaSchermata();
 function adattaOggi(){
   var box = $('scorriOggi'), g = $('listaOggi');
   g.style.zoom = ''; g.style.gridTemplateColumns = '';
@@ -671,7 +707,8 @@ function adattaOggi(){
      per il testo (al massimo 6 colonne a grandezza piena): vince la prima combinazione che ci sta */
   for (var z = 1; z >= 0.4; z -= 0.05) {
     g.style.zoom = z;
-    for (var c = 4; c <= Math.floor(6 / z + 0.01); c++) {
+    var c0 = vistaSett() ? 5 : 4, cMax = vistaSett() ? 8 : 6;
+    for (var c = c0; c <= Math.floor(cMax / z + 0.01); c++) {
       g.style.gridTemplateColumns = 'repeat(' + c + ',minmax(0,1fr))';
       if (box.scrollHeight <= box.clientHeight + 1) return;
     }
@@ -737,8 +774,8 @@ function render(){
     .sort(function(a,b){ return a.d < b.d ? -1 : a.d > b.d ? 1 : ordina(a,b); });
   var h = '';
   if (ritardo.length) h += '<div class="sez rit">Non ancora fatti · ' + ritardo.length + '</div>' +
-    ritardo.map(function(l){ return card(l, true); }).join('') + '<div class="sez">Oggi</div>';
-  h += lista.length ? lista.map(function(l){ return card(l); }).join('')
+    ritardo.map(function(l){ return vistaSett() ? chip(l) : card(l, true); }).join('') + '<div class="sez">Oggi</div>';
+  h += lista.length ? lista.map(function(l){ return vistaSett() ? chip(l) : card(l); }).join('')
                     : '<div class="vuoto">Nessuna lavorazione prevista per oggi</div>';
   $('listaOggi').innerHTML = h;
   var nFatti = lista.filter(function(l){ return l.fatto; }).length;
